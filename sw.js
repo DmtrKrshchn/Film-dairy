@@ -1,4 +1,4 @@
-const CACHE_NAME = 'film-diary-v1';
+const CACHE_NAME = 'film-diary-v2';
 const CACHE_ASSETS = [
   './',
   './index.html',
