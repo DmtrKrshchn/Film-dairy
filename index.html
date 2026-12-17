@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Дневник плёночной фотографии</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#b8860b">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #1a1a1f;
+      --surface: #25252d;
+      --surface-2: #2e2e38;
+      --border: #3a3a46;
+      --text: #e8e8ed;
+      --text-dim: #9a9aa8;
+      --accent: #b8860b;
+      --accent-hover: #d4a017;
+      --danger: #e04a4a;
+      --danger-hover: #ff5c5c;
+      --ok: #4a9e6f;
+      --warn: #d4a017;
+    }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 30px 20px 60px;
+    }
+    .app { max-width: 720px; margin: 0 auto; }
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .header h1 { font-size: 24px; color: var(--text); font-weight: 600; }
+    .header-actions { display: flex; gap: 8px; }
+    .btn {
+      padding: 10px 16px; border: none; border-radius: 8px;
+      font-size: 14px; cursor: pointer; transition: background 0.2s; font-family: inherit;
+    }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--border); }
+    .btn-accent { background: var(--accent); color: #1a1a1f; font-weight: 600; }
+    .btn-accent:hover { background: var(--accent-hover); }
+    .btn-accent:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+
+    .storage-warning {
+      background: rgba(212, 160, 23, 0.12);
+      border: 1px solid var(--warn);
+      color: var(--warn);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+    .storage-warning strong { color: var(--warn); }
+
+    .cards { display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; cursor: pointer; transition: border-color 0.2s, transform 0.15s;
+    }
+    .card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-title { font-size: 16px; font-weight: 600; color: var(--text); word-break: break-word; }
+    .card-delete {
+      background: transparent; border: none; color: var(--text-dim);
+      font-size: 18px; cursor: pointer; padding: 2px 6px; border-radius: 6px; line-height: 1;
+    }
+    .card-delete:hover { color: var(--danger); background: rgba(224,74,74,0.1); }
+    .card-progress { margin-top: 10px; font-size: 13px; color: var(--text-dim); }
+    .progress-bar { height: 4px; background: var(--surface-2); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+    .empty-state { text-align: center; color: var(--text-dim); padding: 50px 20px; font-size: 15px; }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px; z-index: 100; animation: fadeIn 0.2s ease;
+    }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 26px; width: 100%; max-width: 420px; animation: slideUp 0.25s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .modal h2 { font-size: 18px; margin-bottom: 18px; color: var(--text); }
+    .modal p { font-size: 14px; color: var(--text-dim); line-height: 1.5; margin-bottom: 18px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+    .field input, .field textarea {
+      width: 100%; padding: 10px 12px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+      font-size: 15px; font-family: inherit; outline: none; transition: border-color 0.2s;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--accent); }
+    .field textarea { resize: vertical; min-height: 56px; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+    .repo-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .back-btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-family: inherit;
+    }
+    .back-btn:hover { background: var(--border); }
+    .repo-title { font-size: 18px; font-weight: 600; flex: 1; word-break: break-word; }
+    .repo-title-input {
+      flex: 1; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; color: var(--text);
+      font-size: 16px; font-family: inherit; outline: none;
+    }
+    .repo-title-input:focus { border-color: var(--accent); }
+    .repo-progress {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 18px; font-size: 13px; color: var(--text-dim);
+    }
+    .frames {
+      display: flex; flex-direction: column; gap: 14px;
+      max-height: 65vh; overflow-y: auto; padding-right: 6px;
+    }
+    .frames::-webkit-scrollbar { width: 8px; }
+    .frames::-webkit-scrollbar-track { background: var(--surface-2); border-radius: 4px; }
+    .frames::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    .frames::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+    .frame { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .frame-number { font-size: 14px; font-weight: 600; color: var(--accent); margin-bottom: 10px; }
+    .frame .field { margin-bottom: 10px; }
+    .frame .field:last-child { margin-bottom: 0; }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--ok); color: #fff; padding: 12px 20px; border-radius: 8px;
+      font-size: 14px; z-index: 200; animation: slideUp 0.25s ease;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4); max-width: 90vw; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app"></div>
+
+  <script>
+    const STORAGE_KEY = 'filmDiary_v1';
+    let state = { repos: [] };
+    let currentRepoId = null;
+    let storageAvailable = true;
+    let storageMode = 'localStorage';
+
+    // ============ Проверка доступности localStorage ============
+    function testStorage() {
+      try {
+        const testKey = '__test__';
+        localStorage.setItem(testKey, '1');
+        localStorage.removeItem(testKey);
+        return true;
+      } catch (e) {
+        console.warn('localStorage недоступен:', e.name, e.message);
+        return false;
+      }
+    }
+
+    // ============ Хранилище ============
+    function loadState() {
+      if (storageMode === 'memory') return;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) state = JSON.parse(raw);
+        if (!Array.isArray(state.repos)) state = { repos: [] };
+      } catch (e) {
+        console.error('Ошибка чтения:', e);
+        state = { repos: [] };
+        storageAvailable = false;
+        storageMode = 'memory';
+      }
+    }
+    function saveState() {
+      if (storageMode === 'memory') {
+        if (storageAvailable) {
+          storageAvailable = false;
+          showToast('Хранилище недоступно — используйте «Экспорт»', true);
+        }
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Ошибка сохранения:', e.name, e.message);
+        storageMode = 'memory';
+        storageAvailable = false;
+        if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
+          showToast('Переполнено хранилище. Сделайте «Экспорт» и удалите старые репозитории.', true);
+        } else {
+          showToast('Хранилище недоступно — используйте «Экспорт»', true);
+        }
+      }
+    }
+
+    // ============ Утилиты ============
+    function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    function escHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+    function formatDate(ts) {
+      const d = new Date(ts);
+      return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`;
+    }
+    function showToast(msg, isError = false) {
+      const t = document.createElement('div');
+      t.className = 'toast';
+      if (isError) t.style.background = 'var(--danger)';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2500);
+    }
+    function getRepo(id) { return state.repos.find(r => r.id === id); }
+    function repoTitle(r) {
+      const parts = [r.camera, r.film, `${r.framesCount} кадров`];
+      if (r.createdAt) parts.push(formatDate(r.createdAt));
+      return parts.filter(Boolean).join(' · ');
+    }
+    function filledCount(repo) {
+      return repo.frames.filter(f => f.aperture || f.shutter || f.description).length;
+    }
+
+    // ============ Модальное подтверждение ============
+    function confirmDialog(title, message, onConfirm) {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML = `
+        <div class="modal">
+          <h2>${escHtml(title)}</h2>
+          <p>${escHtml(message)}</p>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" id="cCancel">Отмена</button>
+            <button class="btn btn-danger" id="cOk">Удалить</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      overlay.querySelector('#cCancel').onclick = () => overlay.remove();
+      overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+      overlay.querySelector('#cOk').onclick = () => { overlay.remove(); onConfirm(); };
+    }
+
+    // ============ Рендер: главная ============
+    function renderHome() {
+      const app = document.getElementById('app');
+      const sorted = [...state.repos].sort((a, b) => b.createdAt - a.createdAt);
+
+      let warningHtml = '';
+      if (storageMode === 'memory') {
+        warningHtml = `
+          <div class="storage-warning">
+            <strong>⚠️ Хранилище браузера недоступно.</strong>
+            Данные не сохраняются автоматически — они живут только пока открыта эта страница.
+            Периодически нажимайте <strong>«Экспорт»</strong>, чтобы сохранить копию в файл.
+          </div>
+        `;
+      }
+
+      let cardsHtml = '';
+      if (sorted.length === 0) {
+        cardsHtml = `<div class="empty-state">Пока нет репозиториев.<br>Нажмите «＋», чтобы добавить первую плёнку.</div>`;
+      } else {
+        cardsHtml = `<div class="cards">` + sorted.map(r => {
+          const done = filledCount(r);
+          const pct = r.framesCount > 0 ? Math.round(done / r.framesCount * 100) : 0;
+          return `
+            <div class="card" data-id="${r.id}">
+              <div class="card-top">
+                <div class="card-title">📷 ${escHtml(repoTitle(r))}</div>
+                <button class="card-delete" data-delete="${r.id}" title="Удалить">✕</button>
+              </div>
+              <div class="card-progress">Заполнено: ${done} / ${r.framesCount} кадров</div>
+              <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+      }
+
+      app.innerHTML = `
+        <div class="header">
+          <h1>🎞️ Дневник плёночной фотографии</h1>
+          <div class="header-actions">
+            <button class="btn btn-ghost" id="btnExport">Экспорт</button>
+            <button class="btn btn-ghost" id="btnImport">Импорт</button>
+            <button class="btn btn-accent" id="btnAdd">＋</button>
+          </div>
+        </div>
+        ${warningHtml}
+        ${cardsHtml}
+      `;
+
+      document.getElementById('btnAdd').onclick = openAddModal;
+      document.getElementById('btnExport').onclick = exportData;
+      document.getElementById('btnImport').onclick = () => document.getElementById('importFile').click();
+
+      app.querySelectorAll('.card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.card-delete')) return;
+          currentRepoId = card.dataset.id;
+          renderRepo();
+        });
+      });
+      app.querySelectorAll('.card-delete').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.delete;
+          const r = getRepo(id);
+          confirmDialog(
+            'Удалить репозиторий?',
+            `Репозиторий «${repoTitle(r)}» и все данные кадров будут потеряны безвозвратно.`,
+            () => {
+              state.repos = state.repos.filter(x => x.id !== id);
+              saveState();
+              renderHome();
+              showToast('Репозиторий удалён');
+            }
+          );
+        });
+      });
+    }
+
+    // ============ Модалка добавления ============
+    function openAddModal() {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML = `
+        <div class="modal">
+          <h2>Новая плёнка</h2>
+          <div class="field">
+            <label>Фотоаппарат</label>
+            <input type="text" id="mCamera" placeholder="Например, Canon AE-1">
+          </div>
+          <div class="field">
+            <label>Плёнка</label>
+            <input type="text" id="mFilm" placeholder="Например, Kodak Portra 400">
+          </div>
+          <div class="field">
+            <label>Количество кадров</label>
+            <input type="number" id="mFrames" min="1" max="99" placeholder="36">
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" id="mCancel">Отмена</button>
+            <button class="btn btn-accent" id="mContinue" disabled>Продолжить</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      const camera = overlay.querySelector('#mCamera');
+      const film = overlay.querySelector('#mFilm');
+      const frames = overlay.querySelector('#mFrames');
+      const cont = overlay.querySelector('#mContinue');
+
+      function validate() {
+        cont.disabled = !(camera.value.trim() && film.value.trim() &&
+          frames.value.trim() && Number(frames.value) >= 1);
+      }
+      camera.oninput = validate;
+      film.oninput = validate;
+      frames.oninput = validate;
+
+      overlay.querySelector('#mCancel').onclick = () => overlay.remove();
+      overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+      cont.onclick = () => {
+        const n = parseInt(frames.value, 10);
+        if (!camera.value.trim() || !film.value.trim() || isNaN(n) || n < 1) return;
+        const count = Math.min(n, 99);
+        const repo = {
+          id: uid(),
+          camera: camera.value.trim(),
+          film: film.value.trim(),
+          framesCount: count,
+          createdAt: Date.now(),
+          frames: Array.from({ length: count }, () => ({
+            aperture: '', shutter: '', description: ''
+          }))
+        };
+        state.repos.push(repo);
+        saveState();
+        overlay.remove();
+        currentRepoId = repo.id;
+        renderRepo();
+      };
+
+      camera.focus();
+    }
+
+    // ============ Рендер: репозиторий ============
+    function renderRepo() {
+      const repo = getRepo(currentRepoId);
+      if (!repo) { currentRepoId = null; renderHome(); return; }
+      const app = document.getElementById('app');
+      const done = filledCount(repo);
+      const pct = Math.round(done / repo.framesCount * 100);
+
+      app.innerHTML = `
+        <div class="repo-header">
+          <button class="back-btn" id="backBtn">← Назад</button>
+          <div class="repo-title" id="repoTitle">${escHtml(repoTitle(repo))}</div>
+          <button class="btn btn-ghost" id="editTitleBtn">✎ Изменить</button>
+          <button class="btn btn-danger" id="deleteRepoBtn">Удалить</button>
+        </div>
+        <div class="repo-progress" id="repoProgress">
+          Заполнено: ${done} / ${repo.framesCount} кадров
+          <div class="progress-bar"><div class="progress-fill" id="repoProgressFill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="frames" id="framesContainer">
+          ${repo.frames.map((f, i) => renderFrameHtml(i, f)).join('')}
+        </div>
+      `;
+
+      document.getElementById('backBtn').onclick = () => { currentRepoId = null; renderHome(); };
+      document.getElementById('deleteRepoBtn').onclick = () => {
+        confirmDialog(
+          'Удалить репозиторий?',
+          `Репозиторий «${repoTitle(repo)}» и все данные кадров будут потеряны безвозвратно.`,
+          () => {
+            state.repos = state.repos.filter(x => x.id !== repo.id);
+            saveState();
+            currentRepoId = null;
+            renderHome();
+            showToast('Репозиторий удалён');
+          }
+        );
+      };
+      document.getElementById('editTitleBtn').onclick = () => renderRepoTitleEdit(repo);
+      attachFrameHandlers(repo);
+    }
+
+    function renderFrameHtml(index, frame) {
+      return `
+        <div class="frame" data-index="${index}">
+          <div class="frame-number">Кадр ${index + 1}</div>
+          <div class="field">
+            <label>Диафрагма</label>
+            <input type="text" data-field="aperture" value="${escHtml(frame.aperture)}" placeholder="f/8">
+          </div>
+          <div class="field">
+            <label>Выдержка</label>
+            <input type="text" data-field="shutter" value="${escHtml(frame.shutter)}" placeholder="1/125">
+          </div>
+          <div class="field">
+            <label>Описание</label>
+            <textarea data-field="description" placeholder="Что попало в кадр...">${escHtml(frame.description)}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    function attachFrameHandlers(repo) {
+      const container = document.getElementById('framesContainer');
+      container.querySelectorAll('.frame').forEach(el => {
+        const idx = parseInt(el.dataset.index, 10);
+        el.querySelectorAll('[data-field]').forEach(input => {
+          input.addEventListener('input', () => {
+            repo.frames[idx][input.dataset.field] = input.value;
+            saveState();
+            updateRepoProgress(repo);
+          });
+        });
+      });
+    }
+
+    function updateRepoProgress(repo) {
+      const done = filledCount(repo);
+      const pct = Math.round(done / repo.framesCount * 100);
+      const fill = document.getElementById('repoProgressFill');
+      const text = document.getElementById('repoProgress');
+      if (fill) fill.style.width = pct + '%';
+      if (text) text.childNodes[0].textContent = `Заполнено: ${done} / ${repo.framesCount} кадров `;
+    }
+
+    // ============ Редактирование названия ============
+    function renderRepoTitleEdit(repo) {
+      const titleEl = document.getElementById('repoTitle');
+      const btn = document.getElementById('editTitleBtn');
+      titleEl.innerHTML = `
+        <input class="repo-title-input" id="titleEditCamera" value="${escHtml(repo.camera)}" placeholder="Фотоаппарат">
+        <input class="repo-title-input" id="titleEditFilm" value="${escHtml(repo.film)}" placeholder="Плёнка" style="margin-top:6px">
+        <input class="repo-title-input" id="titleEditFrames" type="number" min="1" max="99" value="${repo.framesCount}" placeholder="Кадров" style="margin-top:6px;width:100px">
+      `;
+      btn.textContent = '💾 Сохранить';
+      btn.onclick = () => {
+        const cam = document.getElementById('titleEditCamera').value.trim();
+        const flm = document.getElementById('titleEditFilm').value.trim();
+        const fr = parseInt(document.getElementById('titleEditFrames').value, 10);
+        if (!cam || !flm || isNaN(fr) || fr < 1) { showToast('Заполните все поля', true); return; }
+        const newCount = Math.min(fr, 99);
+        if (newCount !== repo.framesCount) {
+          if (newCount > repo.framesCount) {
+            while (repo.frames.length < newCount) {
+              repo.frames.push({ aperture: '', shutter: '', description: '' });
+            }
+          } else {
+            const ok = window.confirm(`Уменьшить число кадров с ${repo.framesCount} до ${newCount}?\nЛишние кадры будут удалены.`);
+            if (!ok) return;
+            repo.frames = repo.frames.slice(0, newCount);
+          }
+          repo.framesCount = newCount;
+        }
+        repo.camera = cam;
+        repo.film = flm;
+        saveState();
+        renderRepo();
+      };
+    }
+
+    // ============ Экспорт / Импорт ============
+    function exportData() {
+      const data = JSON.stringify(state, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const date = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `film-diary-${date}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Экспорт готов');
+    }
+
+    function handleImportFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!imported || !Array.isArray(imported.repos)) throw new Error('Неверный формат');
+          imported.repos.forEach(r => {
+            if (!r.id) r.id = uid();
+            if (!Array.isArray(r.frames)) r.frames = [];
+            if (!r.createdAt) r.createdAt = Date.now();
+            const idx = state.repos.findIndex(x => x.id === r.id);
+            if (idx >= 0) state.repos[idx] = r;
+            else state.repos.push(r);
+          });
+          saveState();
+          renderHome();
+          showToast(`Импортировано: ${imported.repos.length} репозиториев`);
+        } catch (e) {
+          console.error(e);
+          showToast('Ошибка импорта: неверный файл', true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ============ Инициализация ============
+    function init() {
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = 'application/json,.json';
+      fileInput.id = 'importFile';
+      fileInput.style.display = 'none';
+      fileInput.onchange = (e) => {
+        if (e.target.files[0]) handleImportFile(e.target.files[0]);
+        e.target.value = '';
+      };
+      document.body.appendChild(fileInput);
+
+      if (!testStorage()) {
+        storageMode = 'memory';
+        storageAvailable = false;
+        console.warn('localStorage недоступен — работаем в режиме памяти');
+      }
+
+      loadState();
+      renderHome();
+    }
+
+    init();
+  </script>
+
+  <!-- Регистрация Service Worker для PWA -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(() => console.log('Service Worker 注册成功'))
+          .catch(err => console.log('Service Worker 注册失败:', err));
+      });
+    }
+  </script>
+</body>
+</html>
